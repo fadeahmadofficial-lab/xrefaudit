@@ -1,0 +1,13 @@
+"""XRefAudit: cross-reference transfer audit with an audit-integrity layer (Paper 3, working name).
+
+Modules:
+  estimands   W (within-class AUROC), O (cross-class offset), DCE (decision-level offset)
+  bootstrap   image bootstrap stratified by diagnosis
+  inference   VC-t interval, Holm, classification (NEGLIGIBLE / EFFECT / INCONCLUSIVE)
+  transfer    cross-reference transfer gap T and the gap rule
+  contrasts   linear contrasts across models (differences, dose-response slopes) and their evaluation
+  decision    locked decision rules
+  integrity   hashing and stop-checks
+  studies     locked study configurations (Paper 3 phases), each with a regression test
+"""
+__version__ = "0.1.0.dev0"
