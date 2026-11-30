@@ -8,13 +8,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.9", "3.12", "3.14"]
-        include:
-          - os: ubuntu-latest
+        exclude:
+          - os: ubuntu-latest          # Python 3.9 is not available on the Ubuntu 26.04 runner image
+            python: "3.9"
+        include:                       # the oldest supported numpy, on an existing job
+          - os: windows-latest
             python: "3.9"
             numpy: "numpy==1.22.4"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           allow-prereleases: true
