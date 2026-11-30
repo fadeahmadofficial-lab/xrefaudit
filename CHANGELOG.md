@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0.dev0, continued (30 Nov 2026)
+- Phase 0 study: input stop-check (44 input files, 3 earlier results files) before anything is read.
+- New `planner` (power planner) and `leakage` (leakage-audit module), with `tests/test_planner.py` and
+  `tests/test_leakage.py`.
+
 ## 0.2.0.dev0 (30 Nov 2026)
 - Phase 0 runs entirely in the package: `readers` (reader resampling), `bootstrap.bootstrap_references` and
   `stratified_weights`, `readerfloor` (read partitions, reliability matching, weighted offsets and DCE),

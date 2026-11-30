@@ -264,3 +264,23 @@ def test_pipeline_zero_gap_false_positive_rate():
     ub = binom_upper(len(per), 0.05)
     print(f"zero gap: EFFECT {eff}/{len(per)} (bound {ub}); NEGLIGIBLE {negl}/{len(per)}; rule fired {shown}/{len(res)}")
     assert eff <= ub and shown <= 1
+
+
+def test_phase0_input_stop_check_on_one_changed_byte(tmp_path):
+    """Proves: the Phase 0 study's input check (paper3_phase0_data.verify_inputs) stops on a missing file or one
+    changed byte in any recorded input, found anywhere below the input folder."""
+    from xrefaudit.studies.paper3_phase0_data import _finder, verify_inputs
+    sub = tmp_path / "nested"
+    sub.mkdir()
+    files = {"v5_refs.npz": os.urandom(2048), "markups.json": b'{"x": 1}'}
+    for k, v in files.items():
+        (sub / k).write_bytes(v)
+    rec = {k: sha256_file(sub / k) for k in files}
+    assert verify_inputs(_finder(str(tmp_path)), rec) == rec
+    b = bytearray(files["v5_refs.npz"])
+    b[1000] ^= 0x80
+    (sub / "v5_refs.npz").write_bytes(bytes(b))
+    with pytest.raises(StopCheckFailed):
+        verify_inputs(_finder(str(tmp_path)), rec)
+    with pytest.raises(StopCheckFailed):
+        verify_inputs(_finder(str(tmp_path)), dict(rec, missing_file="0" * 64))

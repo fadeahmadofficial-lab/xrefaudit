@@ -39,10 +39,11 @@ Stop-check after changing one byte: file model_outputs.npz differs from the reco
 | `decision` | replication rule (CONFIRMED / CONFIRMED-SMALL / PARTIAL / NOT CONFIRMED) |
 | `integrity` | SHA-256 stop-checks (inputs, model outputs, training records), result-tree comparison |
 | `simulate` | calibrated simulator for synthetic tests |
+| `planner` | power planner: from pilot variance components, the standard error, minimum detectable effect, power and P(NEGLIGIBLE) for given seeds and images, and the image scale needed before NEGLIGIBLE becomes attainable |
+| `leakage` | leakage audit: identifier linkage, nearest-neighbour candidates from precomputed embeddings, blinded judging sheets, two-reader agreement (percent, kappa, PABAK, prevalence and bias indices, bootstrap intervals), comparison of exclusion lists for the AI-influence sensitivity analysis |
 
-Planned, not in this version: a leakage-audit module (near-duplicate retrieval, blinded judging, AI second reader,
-agreement statistics, AI-influence sensitivity) and a power planner (seeds and images for a target minimum
-detectable effect, from the simulator).
+Not in this version: computing image embeddings (done outside the package, e.g. with DINOv2 on a GPU), and plan and
+report objects.
 
 ### Input schema
 
@@ -94,6 +95,10 @@ XREFAUDIT_FAST=1 pytest -q     # skips the Monte Carlo tests (seconds)
   margin, Holm familywise error under a global null, classification rates, seed-stability boundary, one-byte
   stop-checks, and pipeline tests of a planted and a zero transfer gap.
 - `test_synthetic.py`: planted dose-response found (both signs); null false-positive rate within the binomial bound.
+- `test_planner.py`: predicted power and P(NEGLIGIBLE) against simulation, and the 1/n image-variance assumption
+  checked on simulated W-based transfer gaps at n and 2n images.
+- `test_leakage.py`: agreement statistics by hand and reproducing Paper 3's recorded figures (93.05%, kappa 0.249,
+  PABAK 0.861 from the recorded 2 x 2 table), planted-duplicate retrieval, blinded sheets, exclusion lists.
 - `test_examples.py`: the quickstart.
 - Regression (need the study data; skipped otherwise): `test_regression_phase2.py` and
   `test_regression_phase0_study.py` reproduce `results_phase2.json` (9a88fb1d...) and `results_phase0.json`

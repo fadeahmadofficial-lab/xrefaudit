@@ -10,6 +10,8 @@ Modules:
   contrasts   linear contrasts across models (differences, dose-response slopes) and their evaluation
   decision    locked decision rules
   integrity   hashing and stop-checks
+  planner     power planner: MDE, power, P(NEGLIGIBLE), images needed, from variance components
+  leakage     leakage audit: identifier linkage, retrieval, blinded sheets, reader agreement, exclusion lists
   studies     locked study configurations (Paper 3 phases), each with a regression test
 """
 __version__ = "0.2.0.dev0"

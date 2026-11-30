@@ -21,7 +21,7 @@ import numpy as np
 from ..bootstrap import bootstrap_references, stratified_weights
 from ..estimands import set_mean
 from ..inference import vc_t
-from ..integrity import sha256_file
+from ..integrity import StopCheckFailed, sha256_file
 from ..readerfloor import partitions_ref, run_partitions, splits_ref
 from ..readers import read_lists, resampled_labels
 from ..transfer import classify_family, gap_rule, transfer_gap
@@ -35,6 +35,11 @@ B_FLOOR, SEED_FLOOR_BOOT, SEED_PART, N_PART = 2000, 20261111, 20261122, 100
 DELTA, DELTA_D = 0.03, 0.05
 TOL = 1e-9                                      # Deviation 3
 QKEY = {"WRAW": "within", "DCE": "dce"}
+RECORDED_REFS = {  # earlier locked results used by reproduction checks 1-3
+    "results_v5.json": "2ac6f04b53d5e41638713ee2a9aaec9f6332f021d1739e6b4d766802d88e0f2c",
+    "results_v6.json": "1056fe8113bac91143f1b8ddc5ba2c0c04ebba0280cc9161cf1ba7dc55f0ffd8",
+    "results_v7.json": "0cec8c80c0cd45725455896cb62c2984d1be85974026203d2f182946f5593461",
+}
 
 
 def _qty(M, name, arch, arm, concepts):
@@ -149,8 +154,12 @@ def run(LOG, REFD, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=B_FLOOR, n_part=N
 def score(protocol, in_dir, v5_json, v6_json, v7_json, log=print, **kw):
     """Checks the protocol hash, loads and checks the inputs, and runs the locked Phase 0 analysis."""
     if sha256_file(protocol) != APPROVED_PROTOCOL:
-        raise RuntimeError("Protocol file differs from the approved DRAFT 3.")
+        raise StopCheckFailed("Protocol file differs from the approved DRAFT 3.")
+    for p, (name, want) in zip((v5_json, v6_json, v7_json), sorted(RECORDED_REFS.items())):
+        if sha256_file(p) != want:
+            raise StopCheckFailed(f"{name} ({p}) differs from the recorded SHA-256.")
     LOG, REFD, _ = P.load_inputs(in_dir)
+    log(f"Stop-checks passed: protocol, {len(RECORDED_REFS)} earlier results files, {len(P.RECORDED_INPUTS)} input files")
     refs = []
     for p in (v5_json, v6_json, v7_json):
         with open(p) as fh:
