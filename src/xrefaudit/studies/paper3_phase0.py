@@ -4,44 +4,66 @@ Primary P0-T: T = Delta_EASY - Delta_D7CAL, Delta = W_E(C0f) - W_E(P1f) averaged
 EASY is the blinded multi-reader consensus (independent), D7CAL the training atlas's own labels (in-source).
 Holm over the 4; rule 3: TRANSFER GAP SHOWN when at least 3 of 4 are EFFECT < 0.
 
-What runs where. The package computes the transfer gap, every VC-t interval, Holm, the classification and rule 3.
-The data loading, the multi-reference bootstrap with EASY reader resampling (v6/v7 drivers) and the reader-floor
-partitions for Secondary 3 (v8) still run from Paper 3's legacy scoring files, passed in as legacy_dir; porting them
-is a separate step. score() reproduces v9/results_phase0.json (123f15a5...) to within 1e-9; see
-tests/test_regression_phase0_study.py.
+Everything runs in the package: data loading and checks (paper3_phase0_data), the multi-reference image bootstrap
+with EASY reader resampling (bootstrap.bootstrap_references with readers.resampled_labels), the transfer gap,
+VC-t, Holm, classification and rule 3 (transfer, inference), and the reader-floor partitions of Secondary 3
+(readerfloor). score() reproduces v9/results_phase0.json (123f15a5...) to within 1e-9; see
+tests/test_regression_phase0_study.py. Until version 0.1, loading, the bootstrap and the partitions ran from
+Paper 3's v6-v8 scoring files; tests/test_regression_phase0.py still checks those files with this package's
+statistics substituted.
 """
 import hashlib
 import json
-import os
-import sys
 import time
 
 import numpy as np
 
+from ..bootstrap import bootstrap_references, stratified_weights
+from ..estimands import set_mean
 from ..inference import vc_t
+from ..integrity import sha256_file
+from ..readerfloor import partitions_ref, run_partitions, splits_ref
+from ..readers import read_lists, resampled_labels
 from ..transfer import classify_family, gap_rule, transfer_gap
+from . import paper3_phase0_data as P
 
 APPROVED_PROTOCOL = "5467878de66df4ecb54bf44e122b7519afdc8bbd5c77e617b0e0b515a395b2be"
 PARTITION_SHA = "b9e575c21d9d7def3bbfac7508352bcb572161cf386a32a066ee53976d46f765"
-ARCHS = ["A0", "A1", "A2", "A3"]
+ARCHS = P.ARCHS
 B_T, SEED_T = 5000, 20261111
+B_FLOOR, SEED_FLOOR_BOOT, SEED_PART, N_PART = 2000, 20261111, 20261122, 100
 DELTA, DELTA_D = 0.03, 0.05
 TOL = 1e-9                                      # Deviation 3
-LEGACY_FILES = ("v7_score_driver.py", "v6_score_driver.py", "v5_lib_score.py", "v5_score_driver.py",
-                "v5a_lib_extra.py", "v8_floor.py")
+QKEY = {"WRAW": "within", "DCE": "dce"}
 
 
-def _sha(p):
-    with open(p, "rb") as fh:
-        return hashlib.sha256(fh.read()).hexdigest()
+def _qty(M, name, arch, arm, concepts):
+    idx = [P.COL[(s, arch, arm)] for s in P.SEEDS]
+    return set_mean(M[QKEY[name]][..., idx, :], [P.CI[c] for c in concepts])
 
 
-def _legacy(legacy_dir):
-    if legacy_dir not in sys.path:
-        sys.path.insert(0, legacy_dir)
-    import v7_score_driver as V7
-    import v8_floor as V8
-    return V7, V8
+def contrast_values(full, boot, ref, name, terms, concepts=P.K):
+    """Per-seed full-data values (S,) and bootstrap seed means (B,) of sum_t c_t * Q(arch_t, arm_t).
+    A replicate is NaN if any seed is NaN in it."""
+    f = sum(c * _qty(full[ref], name, A, a, concepts) for c, A, a in terms)
+    bt = sum(c * _qty(boot[ref], name, A, a, concepts) for c, A, a in terms)
+    with np.errstate(all="ignore"):
+        mb = np.nanmean(bt, axis=1)
+        mb[np.isnan(bt).any(axis=1)] = np.nan
+    return np.asarray(f, float), np.asarray(mb, float)
+
+
+def D(A, a="C0f", b="P1f"):
+    return [(+1, A, a), (-1, A, b)]
+
+
+def floor_contrast(O, A, a, b, concepts=P.K):
+    """Reader-floor values (model columns only, MODEL_COLS order): per-seed full (S,), bootstrap seed means (B,)."""
+    js = [P.K.index(c) for c in concepts]
+    ia = [P.MCOL[(A, a, s)] for s in P.SEEDS]
+    ib = [P.MCOL[(A, b, s)] for s in P.SEEDS]
+    Dv = O[:, ia][:, :, js].mean(2) - O[:, ib][:, :, js].mean(2)
+    return Dv[0], Dv[1:].mean(1)
 
 
 def _as_phase0(st):
@@ -53,13 +75,17 @@ def _as_phase0(st):
     return {k: st[k] for k in keys}
 
 
-def run(V7, V8, LOG, REFD, D8, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=2000, n_part=100, check=True, log=print):
+def run(LOG, REFD, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=B_FLOOR, n_part=N_PART, check=True, log=print):
     out = dict(protocol_sha256=APPROVED_PROTOCOL, settings=dict(B_T=n_boot, seed_T=SEED_T, B_v8=n_boot8,
                                                                  n_partitions=n_part, delta=DELTA, delta_D=DELTA_D))
     t0 = time.time()
-    full, boot, SM = V7.run_bootstrap(LOG, REFD, n_boot, SEED_T)
-    W = lambda ref, A: V7.contrast_values(full, boot, V7.C(ref, "WRAW", V7.D(A)))
-    DCE = lambda A, a, b: V7.contrast_values(full, boot, V7.C("EASY", "DCE", V7.D(A, a, b)))
+    E = REFD["EASY"]
+    refs = [(r, P.score_matrix(LOG, r), REFD[r]["L"], REFD[r]["d"]) for r in P.REFS]
+    relabel = {"EASY": resampled_labels(read_lists(E["reads"], E["read_img"], len(E["d"])))}
+    full, boot = bootstrap_references(refs, ("within", "dce"), n_boot, SEED_T, dce_idx=P.KJ, relabel=relabel,
+                                      log_every=500, log=log)
+    W = lambda ref, A: contrast_values(full, boot, ref, "WRAW", D(A))
+    DCE = lambda A, a, b: contrast_values(full, boot, "EASY", "DCE", D(A, a, b))
     chk = {}
     for A in ARCHS:
         for ref, key in (("EASY", f"S2_W_EASY_{A}"), ("D7CAL", f"S2_W_D7CAL_{A}")):
@@ -72,16 +98,16 @@ def run(V7, V8, LOG, REFD, D8, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=2000,
     log(f"Checks 1-2 (W_E vs v6; Dsoft vs v7): largest difference {worst:.2e}")
     if check and worst > TOL:
         raise RuntimeError("Reproduction check 1 or 2 failed; the protocol stops here.")
-    P = {}
+    T = {}
     for A in ARCHS:
         fE, mE = W("EASY", A)
         fD, mD = W("D7CAL", A)
         st = _as_phase0(transfer_gap(fE, mE, fD, mD, DELTA))
         st["delta_EASY"] = float(fE.mean())
         st["delta_D7CAL"] = float(fD.mean())
-        P[f"T_{A}"] = st
-    out["primary_P0T"] = classify_family(P, primary=True)
-    out["rule3"] = gap_rule(P, [f"T_{A}" for A in ARCHS], 3)
+        T[f"T_{A}"] = st
+    out["primary_P0T"] = classify_family(T, primary=True)
+    out["rule3"] = gap_rule(T, [f"T_{A}" for A in ARCHS], 3)
     st0 = vc_t(*W("PH2", "A0"), DELTA)
     d3 = max(abs(st0["m"] - ref_v5["S5_W_PH2"]["m"]), abs(st0["se"] - ref_v5["S5_W_PH2"]["se"]))
     out["check_3_PH2_A0_vs_v5"] = d3
@@ -98,19 +124,19 @@ def run(V7, V8, LOG, REFD, D8, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=2000,
     out["secondary1_T_PH2"] = classify_family(S1t, primary=False)
     out["secondary2_DCE_C0f_minus_SOFT"] = classify_family(
         {f"DCE_C0f-SOFT_{A}": vc_t(*DCE(A, "C0f", "SOFT"), DELTA_D) for A in ARCHS}, primary=False)
-    Pm, combos = V8.partitions_ref(D8["counts"], n_part, V8.SEED_PART, 3)
+    D8 = P.floor_data(LOG, REFD)
+    Pm, combos = partitions_ref(D8["counts"], n_part, SEED_PART, 3)
     ph = hashlib.sha256(np.ascontiguousarray(Pm, np.int64).tobytes()).hexdigest()
     out["check_4_partition_sha256"] = ph
     log(f"Check 4 (partition hash): {ph}")
     if check and ph != PARTITION_SHA:
         raise RuntimeError("Partition hash differs from v8; the protocol stops here.")
-    parts = V8.splits_ref3(D8, Pm, combos)
-    Wb = np.vstack([np.ones((1, len(D8["d"]))), V8.boot_weights(D8["d"], n_boot8, V8.SEED_BOOT)])
-    O, _ = V8.run_partitions(D8, parts, Wb, ("dce",), label="S3 matched DCE")
-    Od = dict(model=O["dce"][:, 1:])
+    parts = splits_ref(D8, Pm, combos)
+    Wb = np.vstack([np.ones((1, len(D8["d"]))), stratified_weights(D8["d"], n_boot8, SEED_FLOOR_BOOT)])
+    O, _ = run_partitions(D8, parts, Wb, ("dce",), label="S3 matched DCE", log=log)
     S3 = {}
     for A in ARCHS:
-        st = vc_t(*V8.contrast_values(Od, "model", A, "C0f", "P1f"), DELTA_D)
+        st = vc_t(*floor_contrast(O["dce"][:, 1:], A, "C0f", "P1f"), DELTA_D)
         st["class"], st["detail"] = "DESCRIPTIVE", "no class used in any decision"
         S3[f"mDCE_C0f-P1f_{A}"] = st
     out["secondary3_matched_DCE_C0f_minus_P1f"] = S3
@@ -120,15 +146,13 @@ def run(V7, V8, LOG, REFD, D8, ref_v5, ref_v6, ref_v7, n_boot=B_T, n_boot8=2000,
     return out
 
 
-def score(legacy_dir, protocol, in_dir, v5_json, v6_json, v7_json, log=print):
-    if _sha(protocol) != APPROVED_PROTOCOL:
+def score(protocol, in_dir, v5_json, v6_json, v7_json, log=print, **kw):
+    """Checks the protocol hash, loads and checks the inputs, and runs the locked Phase 0 analysis."""
+    if sha256_file(protocol) != APPROVED_PROTOCOL:
         raise RuntimeError("Protocol file differs from the approved DRAFT 3.")
-    for f in LEGACY_FILES:
-        log(f"legacy {f} SHA-256: {_sha(os.path.join(legacy_dir, f))}")
-    V7, V8 = _legacy(legacy_dir)
-    LOG, REFD, bridge = V7.load_inputs(in_dir, require_bridge=True)
-    if bridge.get("fired"):
-        raise RuntimeError("bridge rule fired")
-    D8 = V8.load(in_dir)
-    refs = [json.load(open(p))["contrasts"] for p in (v5_json, v6_json, v7_json)]
-    return run(V7, V8, LOG, REFD, D8, *refs, log=log)
+    LOG, REFD, _ = P.load_inputs(in_dir)
+    refs = []
+    for p in (v5_json, v6_json, v7_json):
+        with open(p) as fh:
+            refs.append(json.load(fh)["contrasts"])
+    return run(LOG, REFD, *refs, log=log, **kw)
