@@ -1,4 +1,4 @@
-# XRefAudit (version 0.2.0.dev0, not yet released)
+# XRefAudit (version 0.2.0)
 
 Cross-reference transfer audit for concept-based clinical AI models, with an audit-integrity layer.
 

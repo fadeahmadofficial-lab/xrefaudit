@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (release)
+- First release. Contents as in the 0.2.0.dev0 entries below, plus the CI fix (no Python 3.9 job on the Ubuntu
+  26.04 runner; numpy 1.22.4 tested on Windows with Python 3.9). No change to any computation since 0.2.0.dev0.
+
 ## 0.2.0.dev0, continued (30 Nov 2026)
 - Phase 0 study: input stop-check (44 input files, 3 earlier results files) before anything is read.
 - New `planner` (power planner) and `leakage` (leakage-audit module), with `tests/test_planner.py` and

@@ -14,4 +14,4 @@ Modules:
   leakage     leakage audit: identifier linkage, retrieval, blinded sheets, reader agreement, exclusion lists
   studies     locked study configurations (Paper 3 phases), each with a regression test
 """
-__version__ = "0.2.0.dev0"
+__version__ = "0.2.0"

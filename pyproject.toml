@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xrefaudit"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Cross-reference transfer audit with an audit-integrity layer for concept-based clinical AI models"
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.22"]
