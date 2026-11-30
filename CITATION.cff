@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use XRefAudit, please cite the software and the accompanying article."
+title: "XRefAudit: cross-reference transfer audit with an audit-integrity layer"
+version: 0.2.0.dev0
+license: MIT
+repository-code: "https://github.com/fadeahmadofficial-lab/xrefaudit"
+authors:
+  - family-names: Ahmad
+    given-names: Fade Hafez
+    orcid: "https://orcid.org/0009-0002-6732-7166"
+    affiliation: "Department of Computing Technologies, SRM Institute of Science and Technology"
+  - family-names: Loganathan
+    given-names: Sathyapriya
+    orcid: "https://orcid.org/0000-0003-1680-0689"
+    affiliation: "Department of Computing Technologies, SRM Institute of Science and Technology"
+# doi: added when the release is archived on Zenodo
