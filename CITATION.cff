@@ -13,4 +13,12 @@ authors:
     given-names: Sathyapriya
     orcid: "https://orcid.org/0000-0003-1680-0689"
     affiliation: "Department of Computing Technologies, SRM Institute of Science and Technology"
-# doi: added when the release is archived on Zenodo
+doi: 10.5281/zenodo.24706712
+date-released: 2026-12-01
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24706712
+    description: "Concept DOI: all versions of XRefAudit (resolves to the latest)"
+  - type: doi
+    value: 10.5281/zenodo.24706713
+    description: "Version 0.2.0, the version used in the Paper 3 case studies"

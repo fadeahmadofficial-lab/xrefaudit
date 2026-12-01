@@ -1,5 +1,7 @@
 # XRefAudit (version 0.2.0)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24706713.svg)](https://doi.org/10.5281/zenodo.24706713)
+
 Cross-reference transfer audit for concept-based clinical AI models, with an audit-integrity layer.
 
 A change to concept supervision (new labels, corrected labels, a new loss) is usually evaluated against labels
@@ -109,3 +111,9 @@ XREFAUDIT_FAST=1 pytest -q     # skips the Monte Carlo tests (seconds)
 
 No data are shipped. The study data are not covered by this licence: ISIC images and labels, Derm7pt (CC BY-NC-ND,
 no redistribution), Derma-XAI (CC BY 4.0), EASY (ISIC Archive) and the model outputs derived from them.
+
+## Citation
+
+Version 0.2.0 (the version used in the Paper 3 case studies) is archived on Zenodo:
+https://doi.org/10.5281/zenodo.24706713. All versions: https://doi.org/10.5281/zenodo.24706712.
+See CITATION.cff for the full citation.
